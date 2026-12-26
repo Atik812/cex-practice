@@ -348,12 +348,83 @@ const newOrder: Order = {
     createdAt: Date.now()
 };
 
+// console.log("Before:", getDepth(orderBook));
+
+// const result = placeOrder(orderBook, newOrder);
+
+// console.table(result);
+
+// console.log("Updated Order:", newOrder);
+
+// console.log("After:", getDepth(orderBook));
+
+type CancelResult =
+    | {
+        success: true;
+        orderId: string;
+        cancelledQuantity: number;
+    }
+    | {
+        success: false;
+        message: string;
+    };
+
+function cancelOrder(orderBook: OrderBook, orderId: string, userId: string): CancelResult {
+    // Step 1: Search for the order in bids and asks
+    for (const orders of [orderBook.bids, orderBook.asks]) {
+        const index = orders.findIndex(order => order.orderId === orderId);
+
+        // Step 2: Handle order not found
+        if (index === -1) continue;
+
+        const order = orders[index]!;
+
+        // Step 3: Verify order ownership
+        if (order.userId !== userId) {
+            return { success: false, message: "Order does not belong to this user" };
+        }
+
+        // Step 4: Reject completely filled orders
+        const cancelledQuantity = order.quantity - order.filled;
+        if (cancelledQuantity <= 0) {
+            return { success: false, message: "Cannot cancel a completely filled order" };
+        }
+
+        // Step 5: Remove the order using splice()
+        orders.splice(index, 1);
+
+        // Step 6: Return cancellation details
+        return { success: true, orderId, cancelledQuantity };
+    }
+
+    return { success: false, message: "Order not found" };
+}
+
+
+const targetOrder = orderBook.bids[0]!;
+
 console.log("Before:", getDepth(orderBook));
 
-const result = placeOrder(orderBook, newOrder);
-
-console.table(result);
-
-console.log("Updated Order:", newOrder);
+console.log(
+    cancelOrder(
+        orderBook,
+        targetOrder.orderId,
+        targetOrder.userId
+    )
+);
 
 console.log("After:", getDepth(orderBook));
+
+const anotherOrder = orderBook.asks[0]!;
+
+console.log(
+    cancelOrder(
+        orderBook,
+        anotherOrder.orderId,
+        "unknown-user"
+    )
+);
+
+console.log(
+    cancelOrder(orderBook, "invalid-id", "atik")
+);
